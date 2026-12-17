@@ -14,7 +14,7 @@ import (
 )
 
 var monitorPaths = []string{"/v1/monitor/status", "/v1/monitor/projects", "/v1/monitor/conditions",
-	"/v1/monitor/host", "/v1/monitor/usage", "/v1/monitor/states", "/v1/monitor/databases", "/v1/monitor/disk", "/v1/monitor/traffic", "/v1/monitor/apps"}
+	"/v1/monitor/host", "/v1/monitor/usage", "/v1/monitor/states", "/v1/monitor/databases", "/v1/monitor/disk"}
 
 // TestMonitorNeedsScope: only a token with monitor:read gets owner detail.
 func TestMonitorNeedsScope(t *testing.T) {
@@ -36,6 +36,17 @@ func TestMonitorNeedsScope(t *testing.T) {
 	_, _, body := do(t, s, "GET", "/v1/nope", "Bearer "+vistaToken)
 	if !strings.Contains(string(body), "/v1/monitor/states") {
 		t.Errorf("404 answer doesn't list the endpoints: %s", body)
+	}
+}
+
+// TestRetiredEndpoints: traffic and the apps' reports are no longer Sonar's, so they answer 404.
+func TestRetiredEndpoints(t *testing.T) {
+	s := newTestServer(t, &fakeReader{}, &fakeSnapshots{snap: testSnapshot(now)})
+	for _, path := range []string{"/v1/monitor/traffic", "/v1/monitor/apps"} {
+		status, _, body := do(t, s, "GET", path, "Bearer "+vistaToken)
+		if status != http.StatusNotFound || strings.Contains(string(body), path) {
+			t.Errorf("%s: %d %s, want 404 without it among the endpoints", path, status, body)
+		}
 	}
 }
 
@@ -312,62 +323,6 @@ func TestDiskGolden(t *testing.T) {
 	golden(t, "monitor-disk.json", body)
 	if status, _, _ := do(t, s, "GET", "/v1/monitor/disk?range=24h", "Bearer "+vistaToken); status != http.StatusBadRequest {
 		t.Errorf("range=24h: %d, want 400 (disk is measured every 30 minutes)", status)
-	}
-}
-
-func TestTrafficGolden(t *testing.T) {
-	day := now.Truncate(24 * time.Hour)
-	r := &fakeReader{traffic: []store.TrafficBucket{
-		{Host: "dibs.mobasity.com", Start: day, Requests: 40, Bytes: 1000},
-		{Host: "plop.mobasity.com", Start: day.Add(-24 * time.Hour), Requests: 900, Errors: 2, Bytes: 5 << 20},
-		{Host: "plop.mobasity.com", Start: day, Requests: 300, Errors: 1, Bytes: 2 << 20},
-	}}
-	s := newTestServer(t, r, &fakeSnapshots{snap: monitorSnapshot(now)})
-	status, _, body := do(t, s, "GET", "/v1/monitor/traffic?range=30d", "Bearer "+vistaToken)
-	if status != http.StatusOK {
-		t.Fatalf("%d: %s", status, body)
-	}
-	golden(t, "monitor-traffic.json", body)
-	var answer trafficAnswer
-	json.Unmarshal(body, &answer)
-	if len(answer.Hosts) != 2 || answer.Hosts[0].Project != nil || *answer.Hosts[1].Project != "plop" || answer.Hosts[1].Requests != 1200 {
-		t.Errorf("hosts = %+v", answer.Hosts)
-	}
-	if status, _, _ := do(t, s, "GET", "/v1/monitor/traffic?range=1h", "Bearer "+vistaToken); status != http.StatusBadRequest {
-		t.Errorf("range=1h: %d, want 400 (Cloudflare's counts are hourly)", status)
-	}
-}
-
-func TestAppsGolden(t *testing.T) {
-	today := midnight(now)
-	r := &fakeReader{
-		appCounters: []store.AppCounterDay{
-			{Project: "dibs", Name: "games_completed", Day: today.AddDate(0, 0, -1), Total: 40},
-			{Project: "dibs", Name: "games_completed", Day: today, Total: 12},
-			{Project: "lys", Name: "commands_run", Day: today, Total: 300},
-		},
-		appChanges: []store.AppCheckChange{
-			{Project: "lys", Service: "lys", Name: "twitch_chat", At: now.Add(-10 * time.Minute), OK: true, Message: "connected to 3 channels"},
-			{Project: "lys", Service: "lys", Name: "twitch_chat", At: now.Add(-15 * time.Minute), OK: false, Message: "disconnected: EOF"},
-		},
-	}
-	snap := monitorSnapshot(now)
-	read, started := now.Add(-20*time.Second), now.Add(-time.Hour)
-	snap.Apps = []snapshot.AppReport{
-		{Project: "lys", Service: "lys", Container: "lys", ReadAt: &read, StartedAt: started, Counters: map[string]uint64{"commands_run": 9000},
-			Checks: []snapshot.AppCheck{{Name: "twitch_chat", OK: true, Message: "connected to 3 channels", Since: now.Add(-10 * time.Minute)}}},
-		{Project: "maroo", Service: "maroo", Container: "maroo", Error: "GET http://maroo:8080/report/v1: connection refused"},
-	}
-	s := newTestServer(t, r, &fakeSnapshots{snap: snap})
-	status, _, body := do(t, s, "GET", "/v1/monitor/apps?days=3", "Bearer "+vistaToken)
-	if status != http.StatusOK {
-		t.Fatalf("%d: %s", status, body)
-	}
-	golden(t, "monitor-apps.json", body)
-	var answer appsAnswer
-	json.Unmarshal(body, &answer)
-	if len(answer.Projects) != 3 || answer.Projects[0].Counters[0].Total != 52 || len(answer.Projects[0].Counters[0].Days) != 3 {
-		t.Errorf("projects = %+v", answer.Projects)
 	}
 }
 

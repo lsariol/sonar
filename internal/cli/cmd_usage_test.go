@@ -54,63 +54,6 @@ func TestDiskCommand(t *testing.T) {
 	mustContain(t, "disk", e, "2 projects", "build cache 1.0 GiB", "in 12 s", `"sparkdb" (3 entries)`)
 }
 
-func TestTrafficCommand(t *testing.T) {
-	snap := testSnap(now)
-	db := goodDB()
-	o, e, err := run(t, testCLI(t, &snap, db), "traffic")
-	if err != nil || o != "" || !strings.Contains(e, "No traffic from Cloudflare in the last 7 days") {
-		t.Errorf("no traffic: %q %q %v", o, e, err)
-	}
-	db.traffic = []store.TrafficBucket{
-		{Host: "dibs.mobasity.com", Requests: 40, Bytes: 1000},
-		{Host: "plop.mobasity.com", Requests: 900, Errors: 2, Bytes: 5 << 20},
-		{Host: "plop.mobasity.com", Requests: 300, Errors: 1, Bytes: 1 << 20},
-	}
-	o, e, err = run(t, testCLI(t, &snap, db), "traffic --days 30")
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustContain(t, "traffic", o, "SITE", "plop.mobasity.com", "plop", "1200", "6.0 MiB", "dibs.mobasity.com")
-	if strings.Index(o, "plop.mobasity.com") > strings.Index(o, "dibs.mobasity.com") {
-		t.Errorf("not busiest first:\n%s", o)
-	}
-	mustContain(t, "traffic", e, "2 sites", "last 30 days")
-	if _, _, err := run(t, testCLI(t, &snap, db), "traffic --days 0"); err == nil || !strings.Contains(err.Error(), "Usage: traffic") {
-		t.Errorf("--days 0: %v", err)
-	}
-}
-
-func TestAppsCommand(t *testing.T) {
-	snap := testSnap(now)
-	db := goodDB()
-	_, e, err := run(t, testCLI(t, &snap, db), "apps")
-	if err != nil || !strings.Contains(e, "com.mobasity.report-port") {
-		t.Errorf("no reports: %q %v", e, err)
-	}
-	read := now.Add(-20 * time.Second)
-	snap.Apps = []snapshot.AppReport{
-		{Project: "lys", Service: "lys", Container: "lys", ReadAt: &read,
-			Checks: []snapshot.AppCheck{{Name: "twitch_chat", OK: false, Message: "disconnected: EOF", Since: now.Add(-time.Hour)}}},
-		{Project: "maroo", Service: "maroo", Container: "maroo", Error: "GET http://maroo:8080/report/v1: connection refused"},
-	}
-	today := midnightUTC(now)
-	db.appDays = []store.AppCounterDay{
-		{Project: "lys", Name: "commands_run", Day: today.AddDate(0, 0, -1), Total: 40},
-		{Project: "lys", Name: "commands_run", Day: today, Total: 12},
-	}
-	o, e, err := run(t, testCLI(t, &snap, db), "apps")
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustContain(t, "apps", o, "COUNTER", "commands_run", "12", "52", "twitch_chat", "failing", "disconnected: EOF")
-	mustContain(t, "apps", e, "2 apps reporting, 1 counter, 1 check", "Couldn't read the report of maroo/maroo", "Failing: lys/twitch_chat")
-
-	o, _, _ = run(t, testCLI(t, &snap, db), "apps maroo")
-	if strings.Contains(o, "commands_run") {
-		t.Errorf("apps maroo shows lys's counter:\n%s", o)
-	}
-}
-
 func TestStatesCommand(t *testing.T) {
 	snap := testSnap(now)
 	db := goodDB()

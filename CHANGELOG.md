@@ -2,6 +2,18 @@
 
 All notable changes to Sonar. Versions follow [semantic versioning](https://semver.org).
 
+## v0.4.0 (2026-12-17)
+
+Sonar now covers infrastructure only: resource use, health, availability, databases and disk. It no longer collects HTTP traffic or the apps' own usage reports.
+
+### Breaking
+- `GET /v1/monitor/traffic` and `GET /v1/monitor/apps` are removed and answer 404, and so are the CLI commands `traffic` and `apps`.
+- Sonar no longer reads each site's traffic from Cloudflare. `sonar-agent` no longer needs `SONAR_CLOUDFLARE_TOKEN` and makes no calls to Cloudflare, and the `cloudflare` collector is gone.
+- Sonar no longer reads the apps' reports. The `com.mobasity.report-port` label is ignored, nothing is fetched from `/report/v1`, and the `apps` collector is gone.
+
+### Changed
+- The traffic and app report history already stored stays in the database, no longer written or pruned, so the previous version still runs after a rollback. A later version removes it.
+
 ## v0.3.2 (2026-11-19)
 
 ### Added

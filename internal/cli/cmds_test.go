@@ -31,19 +31,11 @@ type fakeDB struct {
 	updates    []store.Update
 	schemaErr  error
 
-	traffic        []store.TrafficBucket
-	appDays        []store.AppCounterDay
 	spans          []store.Span
 	serviceTrouble []store.ServiceTrouble
 	checkTrouble   []store.CheckTrouble
 }
 
-func (f *fakeDB) TrafficHistory(context.Context, time.Time, time.Time, time.Duration) ([]store.TrafficBucket, error) {
-	return f.traffic, nil
-}
-func (f *fakeDB) AppCounterDays(context.Context, time.Time, time.Time) ([]store.AppCounterDay, error) {
-	return f.appDays, nil
-}
 func (f *fakeDB) StateSpans(context.Context, time.Time, time.Time) ([]store.Span, error) {
 	return f.spans, nil
 }
