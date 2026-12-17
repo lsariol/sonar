@@ -10,8 +10,7 @@ Sonar observes and reports. It never starts, stops or changes anything; deploys 
 - Deploys recognised from the container list alone, with the versions before and after and whether the new version came up.
 - The host's CPU, memory, swap, load, disk and network traffic, and each service's CPU, memory, network and disk I/O, minute by minute for 30 days.
 - Spark's own conditions, such as a full disk, heavy swap or an infrastructure project down, each with since when.
-- Each database's connections and size, each project's data folder, image and volume sizes, and each site's traffic from Cloudflare.
-- The apps' own usage counters and feature checks, read from a small report each app serves.
+- Each database's connections and size, and each project's data folder, image and volume sizes.
 - A public projection for the status page, and owner detail for a private dashboard, each behind its own token.
 - A CLI in the API container: `docker exec -it sonar-api /sonar shell`, then `help`.
 
@@ -22,7 +21,7 @@ One Go binary, run as three containers:
 | Container | Does |
 |---|---|
 | `sonar-proxy` | The only part with the Docker socket and the projects' data folders. No network; answers four fixed read requests from the agent |
-| `sonar-agent` | Samples the host, containers, databases, Cloudflare and the apps' reports, checks public addresses, writes the history to Postgres |
+| `sonar-agent` | Samples the host, containers and databases, checks public addresses, writes the history to Postgres |
 | `sonar-api` | Serves the data to authenticated consumers on `sonar-api:2500` (the `spark` network) |
 
 ## Requirements
@@ -41,7 +40,7 @@ One Go binary, run as three containers:
      -v reader_password=... -v monitor_password=... -f scripts/db/setup.sql
    ```
 
-3. Copy `.env.example` to `.env` and fill it in: the four connection strings, as the containers reach Postgres, a Cloudflare API token, and a token of at least 32 random characters for each API consumer (`openssl rand -hex 32`).
+3. Copy `.env.example` to `.env` and fill it in: the four connection strings, as the containers reach Postgres, and a token of at least 32 random characters for each API consumer (`openssl rand -hex 32`).
 4. Start it:
 
    ```bash
@@ -65,7 +64,6 @@ Secrets are read from the environment; every other setting is in the code.
 | `SONAR_DATABASE_URL` | agent | Postgres as `sonar_app`, which writes the history |
 | `SONAR_DATABASE_MIGRATOR_URL` | agent | Postgres as `sonar_migrator`, which runs the migrations at startup |
 | `SONAR_DATABASE_MONITOR_URL` | agent | Postgres as `sonar_monitor` (`pg_read_all_stats`), which reads every database's connections and size |
-| `SONAR_CLOUDFLARE_TOKEN` | agent | A Cloudflare API token with Zone Read and Analytics Read, for traffic per site |
 | `SONAR_DATABASE_READER_URL` | api | Postgres as `sonar_reader`, which reads the history |
 | `SHARED_SONAR_<CONSUMER>_TOKEN` | api | One bearer token per consumer, 32 characters or more (`internal/api/consumers.go`) |
 
@@ -77,7 +75,6 @@ Labels Sonar reads on other projects' containers:
 | `com.mobasity.check-path` | A path to check instead of the public address's own, such as `/healthz` for a site behind a sign-in |
 | `com.mobasity.version` | The version the container runs |
 | `com.mobasity.group` | `infrastructure` for a project Spark itself depends on (one that's down is one of Spark's conditions), or `app` |
-| `com.mobasity.report-port` | The port where the app serves its report (below) |
 
 Host access, in `docker-compose.yml`:
 
@@ -104,26 +101,8 @@ Every `/v1/` request needs `Authorization: Bearer <token>`. Each consumer's scop
 | `GET /v1/monitor/usage?range=24h&project=` | `monitor:read` | Each service's CPU, memory, network and disk I/O over time |
 | `GET /v1/monitor/databases?range=24h` | `monitor:read` | Each database's connections and size |
 | `GET /v1/monitor/disk?range=30d` | `monitor:read` | Each project's data folder, images, containers and volumes on disk |
-| `GET /v1/monitor/traffic?range=7d` | `monitor:read` | Each site's requests, 5xx answers and bytes, from Cloudflare |
-| `GET /v1/monitor/apps?days=30` | `monitor:read` | The apps' usage counters by day and their feature checks |
 
-Chart ranges are `1h`, `24h`, `7d` and `30d`; disk takes `7d`, `30d`, `90d` and `380d`, and traffic `24h` to `380d`.
-
-## App reports
-
-An app that sets `com.mobasity.report-port=<port>` serves its report at `GET /report/v1` on that port, on the `spark` network, without a token. Sonar reads it once a minute.
-
-```json
-{
-  "started_at": "2026-11-18T10:00:00Z",
-  "counters": {"games_completed": 1234},
-  "checks": [{"name": "twitch_chat", "ok": true, "message": "connected to 3 channels"}]
-}
-```
-
-- **Counters** are running totals since `started_at`, normally when the process started. They only grow, and start over from zero with a new `started_at`. Sonar keeps how much each one grew per minute and per day.
-- **Checks** say whether one of the app's own features works. Sonar keeps when each one changed.
-- Names are lowercase `snake_case`, at most 50 counters and 20 checks, messages at most 200 bytes, the answer at most 64 KB. A report holds no secrets and nobody's data.
+Chart ranges are `1h`, `24h`, `7d` and `30d`; disk takes `7d`, `30d`, `90d` and `380d`.
 
 ## Development
 
