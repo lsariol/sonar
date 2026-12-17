@@ -129,32 +129,6 @@ func commandTable() []command {
 			run:      (*CLI).disk,
 		},
 		{
-			names:    []string{"traffic"},
-			group:    groupUsage,
-			synopsis: "[--days N]",
-			summary:  "Each site's requests, 5xx answers and bytes",
-			usages: []usage{
-				{"traffic", "List every site's traffic over the last 7 days, busiest first, as Cloudflare counts it (visitors only): requests, answers with a 5xx status, bytes sent, and the project it belongs to."},
-			},
-			flags:    []flag{{"--days N", "How many days back, from 1 to 380. 7 unless given."}},
-			examples: []example{{"traffic", "this week"}, {"traffic --days 1", "the last 24 hours"}},
-			run:      (*CLI).traffic,
-		},
-		{
-			names:    []string{"apps"},
-			group:    groupUsage,
-			synopsis: "[project] [--days N]",
-			summary:  "The apps' usage counters and feature checks",
-			usages: []usage{
-				{"apps", "Show what the apps report about themselves: each usage counter today (UTC) and over the last 7 days, and each feature check, whether it works, since when, and its message. Apps whose report couldn't be read are listed."},
-				{"apps <project>", "Only that project's report."},
-			},
-			flags:    []flag{{"--days N", "How many days the totals cover, from 1 to 380. 7 unless given."}},
-			examples: []example{{"apps", "every app"}, {"apps lys --days 30", "Lys over a month"}},
-			run:      (*CLI).apps,
-			complete: (*CLI).projectNames,
-		},
-		{
 			names:   []string{"checks"},
 			group:   groupChecks,
 			summary: "Public addresses checked from outside",
