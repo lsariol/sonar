@@ -109,8 +109,7 @@ func (a *Agent) buildHost() *snapshot.Host {
 	return h
 }
 
-// buildProjects groups containers by project and service, decides their states (stale Docker data is unknown),
-// and reads each service's metadata labels, returning the values it refuses.
+// buildProjects groups containers by project and service, with states and metadata labels, and returns the refused labels.
 func (a *Agent) buildProjects(now time.Time, checksByProject map[string][]state.State, dockerFresh bool) ([]snapshot.Project, []string) {
 	byProject := make(map[string]map[string][]containers.Container)
 	for _, c := range a.containers {
