@@ -2,7 +2,7 @@
 
 All notable changes to Sonar. Versions follow [semantic versioning](https://semver.org).
 
-## v0.4.0 (2026-12-17)
+## v0.4.0 (2026-12-21)
 
 Sonar now covers infrastructure only: resource use, health, availability, databases and disk. It no longer collects HTTP traffic or the apps' own usage reports, and instead tells an analytics service which hostnames each service answers on.
 
