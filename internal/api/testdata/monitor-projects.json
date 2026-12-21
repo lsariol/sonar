@@ -26,6 +26,9 @@
           "service": "nightly",
           "state": "unknown",
           "counted": false,
+          "public_url": null,
+          "host_aliases": [],
+          "analytics": "audience",
           "update": null,
           "usage": {
             "cpu_cores": null,
@@ -53,6 +56,9 @@
           "service": "lys",
           "state": "down",
           "counted": true,
+          "public_url": null,
+          "host_aliases": [],
+          "analytics": null,
           "update": null,
           "usage": {
             "cpu_cores": null,
@@ -80,6 +86,11 @@
           "service": "plop",
           "state": "operational",
           "counted": true,
+          "public_url": "https://plop.mobasity.com",
+          "host_aliases": [
+            "www.plop.mobasity.com"
+          ],
+          "analytics": "audience",
           "update": null,
           "usage": {
             "cpu_cores": null,
@@ -118,6 +129,11 @@
           "service": "secret-sidecar",
           "state": "operational",
           "counted": true,
+          "public_url": "https://plop.mobasity.com",
+          "host_aliases": [
+            "www.plop.mobasity.com"
+          ],
+          "analytics": "audience",
           "update": null,
           "usage": {
             "cpu_cores": null,
@@ -157,6 +173,9 @@
           "service": "db",
           "state": "operational",
           "counted": true,
+          "public_url": null,
+          "host_aliases": [],
+          "analytics": "audience",
           "update": null,
           "usage": {
             "cpu_cores": null,
@@ -207,6 +226,9 @@
           "service": "cove",
           "state": "degraded",
           "counted": true,
+          "public_url": null,
+          "host_aliases": [],
+          "analytics": "operational-only",
           "update": {
             "since": "2026-10-21T15:03:41Z",
             "from": "v1.0.0",

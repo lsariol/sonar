@@ -101,14 +101,51 @@ func Validate(raw string) (*url.URL, error) {
 	case u.Hostname() == "":
 		return nil, errors.New("has no hostname")
 	}
-	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
-	if _, err := netip.ParseAddr(host); err == nil {
-		return nil, errors.New("must use a hostname, not an IP address")
-	}
-	if !strings.Contains(host, ".") || internalName(host) {
-		return nil, errors.New("must be a public hostname such as plop.mobasity.com, not an internal name")
+	if err := publicHost(strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))); err != nil {
+		return nil, err
 	}
 	return u, nil
+}
+
+// Hostname normalizes a bare hostname from a label and says why it isn't a public one.
+func Hostname(raw string) (string, error) {
+	host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(raw), "."))
+	if len(host) > 253 {
+		return "", errors.New("is longer than 253 characters")
+	}
+	for _, label := range strings.Split(host, ".") {
+		if !hostLabel(label) {
+			return "", errors.New("must be a hostname such as www.plop.mobasity.com: letters, digits and hyphens, no scheme, port or path")
+		}
+	}
+	if err := publicHost(host); err != nil {
+		return "", err
+	}
+	return host, nil
+}
+
+// publicHost refuses IP addresses and internal names.
+func publicHost(host string) error {
+	if _, err := netip.ParseAddr(host); err == nil {
+		return errors.New("must use a hostname, not an IP address")
+	}
+	if !strings.Contains(host, ".") || internalName(host) {
+		return errors.New("must be a public hostname such as plop.mobasity.com, not an internal name")
+	}
+	return nil
+}
+
+// hostLabel reports whether s is one DNS label: 1 to 63 letters, digits or inner hyphens.
+func hostLabel(s string) bool {
+	if s == "" || len(s) > 63 || s[0] == '-' || s[len(s)-1] == '-' {
+		return false
+	}
+	for _, r := range s {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 // maxCheckPath is the longest check-path label Sonar accepts.

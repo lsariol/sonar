@@ -78,10 +78,10 @@ func testSnap(at time.Time) snapshot.Snapshot {
 			Disk: &snapshot.Disk{Total: 250 << 30, Used: 30 << 30, Available: 200 << 30, UsedPercent: 13, Inodes: 100, InodesFree: 90}},
 		Projects: []snapshot.Project{
 			{Project: "plop", State: state.Up, Evidence: state.Checked, Services: []snapshot.Service{
-				{Service: "plop", State: state.Up, Counted: true, Usage: snapshot.Usage{CPUCores: fp(0.5), MemoryBytes: up(80 << 20)},
+				{Service: "plop", State: state.Up, Counted: true, Analytics: "audience", Usage: snapshot.Usage{CPUCores: fp(0.5), MemoryBytes: up(80 << 20)},
 					Containers: []snapshot.Container{{Name: "plop", Image: "plop-plop", Version: "v1.4.0", State: "running",
 						Health: "healthy", StartedAt: &started, RestartCount: 2, Usage: snapshot.Usage{CPUCores: fp(0.5)}}}},
-				{Service: "migrate", Counted: false}}},
+				{Service: "migrate", Counted: false, Analytics: "audience"}}},
 			{Project: "sparkdb", State: state.Up, Evidence: state.ContainerOnly},
 		},
 		Checks: []snapshot.Check{{Project: "plop", Service: "plop", URL: "https://plop.mobasity.com", State: state.Up,
@@ -203,6 +203,17 @@ func TestProject(t *testing.T) {
 	mustContain(t, "project plop", o, "Project:", "plop", "up (evidence: checked)", "Uptime 30 days:", "Response:", "51 ms",
 		"SERVICE", "migrate", "no (a one-off job)", "0.50 cores", "80.0 MiB", "CONTAINER", "v1.4.0", "plop-plop", "healthy",
 		"https://plop.mobasity.com", "ok (200)")
+
+	if strings.Contains(o, "HOST ALIASES") {
+		t.Errorf("a metadata table without metadata:\n%s", o)
+	}
+
+	svcs := snap.Projects[0].Services
+	svcs[0].PublicURL, svcs[0].HostAliases = "https://plop.mobasity.com", []string{"www.plop.mobasity.com", "plop.example.com"}
+	svcs[1].Analytics = ""
+	o, _, _ = run(t, testCLI(t, &snap, goodDB()), "project plop")
+	mustContain(t, "project plop", o, "PUBLIC URL", "HOST ALIASES", "www.plop.mobasity.com, plop.example.com", "audience",
+		`invalid label ("status" says why)`)
 
 	if _, _, err := run(t, c, "project nope"); err == nil || !strings.Contains(err.Error(), `"projects" lists them`) {
 		t.Errorf("unknown project: %v", err)
