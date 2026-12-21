@@ -170,7 +170,7 @@ func (a *Agent) buildProjects(now time.Time, checksByProject map[string][]state.
 	}
 	slices.SortFunc(projects, func(x, y snapshot.Project) int { return cmp.Compare(x.Project, y.Project) })
 	slices.Sort(refused)
-	return projects, refused
+	return projects, slices.Compact(refused)
 }
 
 // sumUsage adds up a service's containers; each figure is nil when no container has it.

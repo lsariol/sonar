@@ -97,7 +97,7 @@ func TestMetadataInSnapshot(t *testing.T) {
 	web := running('a', "plop", "plop", "https://plop.mobasity.com")
 	web.HostAliases = "www.plop.mobasity.com"
 	worker := running('b', "plop", "worker", "")
-	worker.Analytics = "operational"
+	worker.Analytics, worker.HostAliases = "operational", "bad_host bad_host"
 	a, _ := newTestAgent(t, &fakeDocker{list: []containers.Container{web, worker}}, &fakeChecker{})
 	a.sampleDocker(context.Background())
 	s := a.build()
@@ -114,5 +114,14 @@ func TestMetadataInSnapshot(t *testing.T) {
 	}
 	if !slices.Contains(s.Attention, `plop/worker: label com.mobasity.analytics is "operational": it must be audience or operational-only`) {
 		t.Errorf("attention = %q", s.Attention)
+	}
+	refusals := 0
+	for _, line := range s.Attention {
+		if strings.Contains(line, `refuses "bad_host"`) {
+			refusals++
+		}
+	}
+	if refusals != 1 {
+		t.Errorf("attention = %q; want one line for the alias listed twice", s.Attention)
 	}
 }
