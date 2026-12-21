@@ -392,7 +392,7 @@ func TestRun(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- a.Run(ctx) }()
 
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(3 * hostEvery) // the first check can finish just after the first snapshot
 	for {
 		s, err := snapshot.Read(a.opts.StateDir)
 		if err == nil && len(s.Checks) == 1 && s.Checks[0].LastAt != nil {
@@ -400,7 +400,7 @@ func TestRun(t *testing.T) {
 		}
 		if time.Now().After(deadline) {
 			cancel()
-			t.Fatalf("no snapshot with a checked address after 5 s: %v", err)
+			t.Fatalf("no snapshot with a checked address after %s: %v", 3*hostEvery, err)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
