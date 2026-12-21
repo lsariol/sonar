@@ -38,7 +38,7 @@ type credential struct {
 	digest   [sha256.Size]byte
 }
 
-// loadCredentials reads each token, refusing a missing or short one so a deploy without it fails.
+// loadCredentials reads each token, refusing a missing, short or shared one so a deploy without it fails.
 func loadCredentials(getenv func(string) string, list []consumer) ([]credential, error) {
 	creds := make([]credential, 0, len(list))
 	for _, c := range list {
@@ -49,7 +49,14 @@ func loadCredentials(getenv func(string) string, list []consumer) ([]credential,
 		case len(token) < minTokenLength:
 			return nil, fmt.Errorf("api: %s's token, %s, is %d characters; it needs at least %d: generate a new one in Cove (generate %s 64)", c.Name, c.Key, len(token), minTokenLength, c.Key)
 		}
-		creds = append(creds, credential{consumer: c, digest: sha256.Sum256([]byte(token))})
+		digest := sha256.Sum256([]byte(token))
+		for _, other := range creds {
+			// A shared token would be identified as one consumer only, with that consumer's scopes.
+			if other.digest == digest {
+				return nil, fmt.Errorf("api: %s's token, %s, is the same as %s's (%s): each consumer needs its own: generate a new one in Cove (generate %s 64)", c.Name, c.Key, other.consumer.Name, other.consumer.Key, c.Key)
+			}
+		}
+		creds = append(creds, credential{consumer: c, digest: digest})
 	}
 	return creds, nil
 }
