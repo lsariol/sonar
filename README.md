@@ -27,7 +27,7 @@ One Go binary, run as three containers:
 
 ## Requirements
 
-- Go 1.27.4
+- Go 1.27.5
 - Docker Desktop, for the containers and the test stage
 - Postgres 16, set up with [scripts/db/setup.sql](scripts/db/setup.sql)
 

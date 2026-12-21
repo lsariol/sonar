@@ -17,6 +17,8 @@ Sonar now covers infrastructure only: resource use, health, availability, databa
 
 ### Changed
 - `sonar-api` needs `SHARED_SONAR_TIDE_TOKEN` and refuses to start without it.
+- `sonar-api` refuses to start when two consumers have the same token, since it tells consumers apart only by their tokens.
+- Built with Go 1.27.5.
 - The traffic and app report history already stored stays in the database, no longer written or pruned, so the previous version still runs after a rollback. A later version removes it.
 
 ## v0.3.2 (2026-11-19)

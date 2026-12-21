@@ -254,6 +254,15 @@ func TestCredentials(t *testing.T) {
 	if _, err := loadCredentials(get("short"), consumers); err == nil || !strings.Contains(err.Error(), "at least 32") {
 		t.Errorf("short token: err = %v", err)
 	}
+	_, err := loadCredentials(func(k string) string {
+		if k == "SHARED_SONAR_TIDE_TOKEN" {
+			return vistaToken
+		}
+		return testEnv(k)
+	}, consumers)
+	if err == nil || !strings.Contains(err.Error(), "SHARED_SONAR_TIDE_TOKEN, is the same as vista's (SHARED_SONAR_VISTA_TOKEN)") || strings.Contains(err.Error(), vistaToken) {
+		t.Errorf("shared token: err = %v, want it refused without the token", err)
+	}
 	creds, err := loadCredentials(get(token), consumers[:1])
 	if err != nil || len(creds) != 1 {
 		t.Fatalf("creds = %v, %v", creds, err)
