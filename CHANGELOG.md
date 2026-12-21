@@ -4,7 +4,11 @@ All notable changes to Sonar. Versions follow [semantic versioning](https://semv
 
 ## v0.4.0 (2026-12-17)
 
-Sonar now covers infrastructure only: resource use, health, availability, databases and disk. It no longer collects HTTP traffic or the apps' own usage reports.
+Sonar now covers infrastructure only: resource use, health, availability, databases and disk. It no longer collects HTTP traffic or the apps' own usage reports, and instead tells an analytics service which hostnames each service answers on.
+
+### Added
+- Each service in `GET /v1/monitor/projects` gives `public_url` (its `com.mobasity.public-url` label), `host_aliases` (the other hostnames it answers on, from the new `com.mobasity.host-aliases` label) and `analytics` (`audience` by default, or `operational-only`, from the new `com.mobasity.analytics` label). A value Sonar refuses is listed with the reason in `sonar status` and `/v1/monitor/conditions`, and `sonar project <name>` shows each service's values.
+- A third API consumer, Tide, with its own token and owner detail (`monitor:read`).
 
 ### Breaking
 - `GET /v1/monitor/traffic` and `GET /v1/monitor/apps` are removed and answer 404, and so are the CLI commands `traffic` and `apps`.
@@ -12,6 +16,7 @@ Sonar now covers infrastructure only: resource use, health, availability, databa
 - Sonar no longer reads the apps' reports. The `com.mobasity.report-port` label is ignored, nothing is fetched from `/report/v1`, and the `apps` collector is gone.
 
 ### Changed
+- `sonar-api` needs `SHARED_SONAR_TIDE_TOKEN` and refuses to start without it.
 - The traffic and app report history already stored stays in the database, no longer written or pruned, so the previous version still runs after a rollback. A later version removes it.
 
 ## v0.3.2 (2026-11-19)

@@ -11,7 +11,8 @@ Sonar observes and reports. It never starts, stops or changes anything; deploys 
 - The host's CPU, memory, swap, load, disk and network traffic, and each service's CPU, memory, network and disk I/O, minute by minute for 30 days.
 - Spark's own conditions, such as a full disk, heavy swap or an infrastructure project down, each with since when.
 - Each database's connections and size, and each project's data folder, image and volume sizes.
-- A public projection for the status page, and owner detail for a private dashboard, each behind its own token.
+- Each service's public address, the other hostnames it answers on, and whether its traffic counts as audience, from its labels, for an analytics service.
+- A public projection for the status page, and owner detail for a private dashboard and the analytics service, each behind its own token.
 - A CLI in the API container: `docker exec -it sonar-api /sonar shell`, then `help`.
 
 ## Parts
@@ -75,6 +76,10 @@ Labels Sonar reads on other projects' containers:
 | `com.mobasity.check-path` | A path to check instead of the public address's own, such as `/healthz` for a site behind a sign-in |
 | `com.mobasity.version` | The version the container runs |
 | `com.mobasity.group` | `infrastructure` for a project Spark itself depends on (one that's down is one of Spark's conditions), or `app` |
+| `com.mobasity.host-aliases` | Other hostnames the service answers on, comma-separated, such as `www.plop.mobasity.com`: bare public hostnames, at most 20. Sonar lists them but doesn't check them from outside |
+| `com.mobasity.analytics` | `audience` (the default) when visitors' traffic to the service counts, or `operational-only` for one whose traffic is only operational, such as a private dashboard |
+
+Sonar passes on only these labels. It reads each service's from its newest running container, and lists a value it refuses, with the reason, in `sonar status` and `/v1/monitor/conditions`.
 
 Host access, in `docker-compose.yml`:
 
@@ -94,7 +99,7 @@ Every `/v1/` request needs `Authorization: Bearer <token>`. Each consumer's scop
 | `GET /v1/status?days=90` | `status:read` | Each public project's state, version, uptime and daily history |
 | `GET /v1/status/history?range=24h` | `status:read` | The host's CPU and memory (average, extremes, and busiest and quietest minute), and the deploys, for a chart |
 | `GET /v1/monitor/status?days=90` | `monitor:read` | `/v1/status` with every project |
-| `GET /v1/monitor/projects` | `monitor:read` | Every project now: its group, since when it's in its state, its services, containers and checks |
+| `GET /v1/monitor/projects` | `monitor:read` | Every project now: its group, since when it's in its state, its services (with their public URL, host aliases and analytics label), containers and checks |
 | `GET /v1/monitor/conditions` | `monitor:read` | Spark's own conditions and each collector's state; answers without the database |
 | `GET /v1/monitor/states?range=7d` | `monitor:read` | Each project's state changes, with the services and checks that weren't up, and where a slow check's time went |
 | `GET /v1/monitor/host?range=24h` | `monitor:read` | The host now and over time: CPU, memory, swap, load, disk, network |
