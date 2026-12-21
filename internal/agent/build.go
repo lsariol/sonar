@@ -68,7 +68,9 @@ func (a *Agent) build() snapshot.Snapshot {
 
 	dockerLastOK := a.collectors[dockerCollector].lastOK
 	dockerFresh := !dockerLastOK.IsZero() && now.Sub(dockerLastOK) <= dockerFreshFor
-	s.Projects = a.buildProjects(now, checksByProject, dockerFresh)
+	var refusedMetadata []string
+	s.Projects, refusedMetadata = a.buildProjects(now, checksByProject, dockerFresh)
+	s.Attention = append(s.Attention, refusedMetadata...)
 	s.Databases = a.buildDatabases()
 	s.Storage = a.storage
 	s.Conditions = a.trackConditions(now, conditions(s))
@@ -107,8 +109,9 @@ func (a *Agent) buildHost() *snapshot.Host {
 	return h
 }
 
-// buildProjects groups containers by project and service and decides their states; stale Docker data is unknown.
-func (a *Agent) buildProjects(now time.Time, checksByProject map[string][]state.State, dockerFresh bool) []snapshot.Project {
+// buildProjects groups containers by project and service, decides their states (stale Docker data is unknown),
+// and reads each service's metadata labels, returning the values it refuses.
+func (a *Agent) buildProjects(now time.Time, checksByProject map[string][]state.State, dockerFresh bool) ([]snapshot.Project, []string) {
 	byProject := make(map[string]map[string][]containers.Container)
 	for _, c := range a.containers {
 		if byProject[c.Project] == nil {
@@ -118,6 +121,7 @@ func (a *Agent) buildProjects(now time.Time, checksByProject map[string][]state.
 	}
 
 	projects := make([]snapshot.Project, 0, len(byProject))
+	var refused []string
 	for name, services := range byProject {
 		p := snapshot.Project{Project: name, Services: []snapshot.Service{}}
 		for _, cs := range services {
@@ -129,7 +133,10 @@ func (a *Agent) buildProjects(now time.Time, checksByProject map[string][]state.
 		for svcName, cs := range services {
 			k := serviceKey{name, svcName}
 			svcState, ok := a.serviceState(k, cs, now)
-			svc := snapshot.Service{Service: svcName, State: svcState, Counted: ok, Containers: []snapshot.Container{}}
+			md := serviceMetadata(name, svcName, cs)
+			refused = append(refused, md.problems...)
+			svc := snapshot.Service{Service: svcName, State: svcState, Counted: ok, PublicURL: md.publicURL,
+				HostAliases: md.aliases, Analytics: md.analytics, Containers: []snapshot.Container{}}
 			if u := a.updates[k]; u != nil {
 				svc.Update = &snapshot.ServiceUpdate{Since: u.started, From: u.from, To: u.to}
 			}
@@ -162,7 +169,8 @@ func (a *Agent) buildProjects(now time.Time, checksByProject map[string][]state.
 		projects = append(projects, p)
 	}
 	slices.SortFunc(projects, func(x, y snapshot.Project) int { return cmp.Compare(x.Project, y.Project) })
-	return projects
+	slices.Sort(refused)
+	return projects, refused
 }
 
 // sumUsage adds up a service's containers; each figure is nil when no container has it.

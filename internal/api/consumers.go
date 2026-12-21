@@ -12,7 +12,7 @@ type scope string
 
 const (
 	statusRead  scope = "status:read"  // the public projection, for the status page
-	monitorRead scope = "monitor:read" // owner detail, for Vista
+	monitorRead scope = "monitor:read" // owner detail, for Vista and Tide
 )
 
 // consumer is a caller of the API; its token is in the environment under the Cove key Key.
@@ -26,6 +26,7 @@ type consumer struct {
 var consumers = []consumer{
 	{Name: "mobasity-web", Key: "SHARED_SONAR_MOBASITY_WEB_TOKEN", Scopes: []scope{statusRead}},
 	{Name: "vista", Key: "SHARED_SONAR_VISTA_TOKEN", Scopes: []scope{statusRead, monitorRead}},
+	{Name: "tide", Key: "SHARED_SONAR_TIDE_TOKEN", Scopes: []scope{monitorRead}},
 }
 
 // minTokenLength is the shortest token the API accepts from Cove.

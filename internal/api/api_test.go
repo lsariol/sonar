@@ -132,6 +132,7 @@ func (f *fakeSnapshots) Load() (snapshot.Snapshot, error) { return f.snap, f.err
 var private = []string{
 	strings.Repeat("a", 64), "plop-plop", "https://plop.mobasity.com", "postgres:16.4", "16.3",
 	"sparkdb", "cloudflared", "secret-sidecar", "16621363200", "28.7", "e2e-scratch", "cron", "nightly", "worker",
+	"www.plop.mobasity.com", "operational-only",
 }
 
 func f(v float64) *float64 { return &v }
@@ -153,6 +154,7 @@ func testSnapshot(at time.Time) snapshot.Snapshot {
 				Services: []snapshot.Service{{Service: "lys", State: state.Down, Counted: true}}},
 			{Project: "plop", State: state.Up, Evidence: state.Checked, Services: []snapshot.Service{
 				{Service: "plop", State: state.Up, Counted: true, Usage: snapshot.Usage{MemoryBytes: &mem},
+					PublicURL: "https://plop.mobasity.com", HostAliases: []string{"www.plop.mobasity.com"}, Analytics: "operational-only",
 					Containers: []snapshot.Container{{ID: strings.Repeat("a", 64), Name: "plop", Image: "plop-plop",
 						Version: "v1.4.0", State: "running", Health: "healthy", StartedAt: &started}}},
 				{Service: "secret-sidecar", State: state.Up, Counted: true}}},
@@ -204,8 +206,12 @@ func newTestServer(t *testing.T, r *fakeReader, snaps *fakeSnapshots) *Server {
 // vistaToken is the vista consumer's token in tests.
 var vistaToken = strings.Repeat("v", 40)
 
+// tideToken is the tide consumer's token in tests.
+var tideToken = strings.Repeat("d", 40)
+
 func testEnv(k string) string {
-	return map[string]string{"SHARED_SONAR_MOBASITY_WEB_TOKEN": token, "SHARED_SONAR_VISTA_TOKEN": vistaToken}[k]
+	return map[string]string{"SHARED_SONAR_MOBASITY_WEB_TOKEN": token, "SHARED_SONAR_VISTA_TOKEN": vistaToken,
+		"SHARED_SONAR_TIDE_TOKEN": tideToken}[k]
 }
 
 func do(t *testing.T, s *Server, method, path, auth string) (int, http.Header, []byte) {
@@ -480,7 +486,7 @@ func TestCache(t *testing.T) {
 
 func TestDatabaseNotReady(t *testing.T) {
 	s, err := New(Options{
-		Version: "v0.1.0", Getenv: func(string) string { return token }, Snapshots: &fakeSnapshots{},
+		Version: "v0.1.0", Getenv: testEnv, Snapshots: &fakeSnapshots{},
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		OpenReader: func(context.Context) (Reader, error) {
 			return nil, errors.New("database: can't reach the database at SONAR_DATABASE_READER_URL: dial tcp 10.0.0.159:5432")

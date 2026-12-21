@@ -94,7 +94,7 @@ func commandTable() []command {
 			synopsis: "<name>",
 			summary:  "One project's services, containers and checks",
 			usages: []usage{
-				{"project <name>", "Show one project in detail: its state, uptime over 30 and 90 days, each service (state, CPU, memory, network), each container (state, health, version, image, start time, restarts) and its outside checks. Containers without a compose project are \"(none)\"."},
+				{"project <name>", "Show one project in detail: its state, uptime over 30 and 90 days, each service (state, CPU, memory, network; and its public URL, host aliases and analytics label when any service sets them), each container (state, health, version, image, start time, restarts) and its outside checks. Containers without a compose project are \"(none)\"."},
 			},
 			examples: []example{{"project plop", "why is plop degraded?"}, {"project sonar", "Sonar's own containers"}},
 			run:      (*CLI).project,

@@ -13,7 +13,9 @@ const (
 	PublicURLLabel = "com.mobasity.public-url"
 	CheckPathLabel = "com.mobasity.check-path" // checked instead of the public URL's own path
 	VersionLabel   = "com.mobasity.version"
-	GroupLabel     = "com.mobasity.group" // infrastructure (Spark depends on it) or app
+	GroupLabel     = "com.mobasity.group"        // infrastructure (Spark depends on it) or app
+	AliasesLabel   = "com.mobasity.host-aliases" // more hostnames the service answers on, comma-separated
+	AnalyticsLabel = "com.mobasity.analytics"    // audience (the default) or operational-only
 )
 
 // Container is one container: what it is and what state it's in.
@@ -37,6 +39,8 @@ type Container struct {
 	CheckPath     string     `json:"check_path"`
 	Version       string     `json:"version"`
 	Group         string     `json:"group"`
+	HostAliases   string     `json:"host_aliases"` // the label as written; the agent checks it
+	Analytics     string     `json:"analytics"`    // the label as written; the agent checks it
 }
 
 // Stats are one running container's counters at ReadAt; rates come from two readings.

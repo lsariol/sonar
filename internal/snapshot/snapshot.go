@@ -170,12 +170,15 @@ type Project struct {
 
 // Service is a compose service: its state, its containers, and their usage added up.
 type Service struct {
-	Service    string         `json:"service"`
-	State      state.State    `json:"state"`
-	Counted    bool           `json:"counted"` // false for one-off jobs
-	Usage      Usage          `json:"usage"`
-	Update     *ServiceUpdate `json:"update"` // while a deploy replaces it
-	Containers []Container    `json:"containers"`
+	Service     string         `json:"service"`
+	State       state.State    `json:"state"`
+	Counted     bool           `json:"counted"`                // false for one-off jobs
+	PublicURL   string         `json:"public_url,omitempty"`   // the public-url label, when it can be checked
+	HostAliases []string       `json:"host_aliases,omitempty"` // more hostnames, from the host-aliases label
+	Analytics   string         `json:"analytics"`              // audience or operational-only; "" when the label is invalid
+	Usage       Usage          `json:"usage"`
+	Update      *ServiceUpdate `json:"update"` // while a deploy replaces it
+	Containers  []Container    `json:"containers"`
 }
 
 // ServiceUpdate is a deploy in progress: since when, and between which versions.

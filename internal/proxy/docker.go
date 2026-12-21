@@ -223,6 +223,8 @@ func toContainer(c inspected) containers.Container {
 		CheckPath:     labels[containers.CheckPathLabel],
 		Version:       labels[containers.VersionLabel],
 		Group:         labels[containers.GroupLabel],
+		HostAliases:   labels[containers.AliasesLabel],
+		Analytics:     labels[containers.AnalyticsLabel],
 	}
 	if out.Project == "" {
 		out.Service = name

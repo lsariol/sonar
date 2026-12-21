@@ -246,6 +246,10 @@ func (c *CLI) project(ctx context.Context, args []string) error {
 		}
 	}
 	table(svc)
+	if meta := metadataRows(p.Services); len(meta) > 1 {
+		out("")
+		table(meta)
+	}
 	out("")
 	table(ctr)
 
@@ -345,4 +349,22 @@ func (c *CLI) projectNames() []string {
 	}
 	sort.Strings(names)
 	return names
+}
+
+// metadataRows is each service's hostnames and analytics label, when any service sets them; row 0 is the header.
+func metadataRows(services []snapshot.Service) [][]string {
+	rows := [][]string{{"SERVICE", "PUBLIC URL", "HOST ALIASES", "ANALYTICS"}}
+	set := false
+	for _, s := range services {
+		analytics := s.Analytics
+		if analytics == "" {
+			analytics = "invalid label (\"status\" says why)"
+		}
+		set = set || s.PublicURL != "" || len(s.HostAliases) > 0 || s.Analytics != "audience"
+		rows = append(rows, []string{s.Service, orDash(s.PublicURL), orDash(strings.Join(s.HostAliases, ", ")), analytics})
+	}
+	if !set {
+		return rows[:1]
+	}
+	return rows
 }

@@ -39,6 +39,20 @@ func TestMonitorNeedsScope(t *testing.T) {
 	}
 }
 
+// TestTideConsumer: Tide reads owner detail, such as each service's hostnames, but not the status page's answers.
+func TestTideConsumer(t *testing.T) {
+	s := newTestServer(t, &fakeReader{}, &fakeSnapshots{snap: monitorSnapshot(now)})
+	status, _, body := do(t, s, "GET", "/v1/monitor/projects", "Bearer "+tideToken)
+	if status != http.StatusOK || !strings.Contains(string(body), `"host_aliases":["www.plop.mobasity.com"]`) {
+		t.Errorf("projects with tide's token: %d %s", status, body)
+	}
+	for _, path := range []string{"/v1/status", "/v1/status/history"} {
+		if status, _, _ := do(t, s, "GET", path, "Bearer "+tideToken); status != http.StatusForbidden {
+			t.Errorf("%s with tide's token: %d, want 403", path, status)
+		}
+	}
+}
+
 // TestRetiredEndpoints: traffic and the apps' reports are no longer Sonar's, so they answer 404.
 func TestRetiredEndpoints(t *testing.T) {
 	s := newTestServer(t, &fakeReader{}, &fakeSnapshots{snap: testSnapshot(now)})
@@ -61,6 +75,21 @@ func monitorSnapshot(at time.Time) snapshot.Snapshot {
 			Containers: []snapshot.Container{{Name: "cove", Image: "cove:local", Version: "v1.0.0", State: "running",
 				Health: "starting", RestartCount: 3, CreatedAt: at.Add(-time.Hour), MemoryLimit: 64 << 20,
 				Usage: snapshot.Usage{CPUCores: &cores}}}}}})
+	for i, p := range snap.Projects {
+		for j := range p.Services {
+			svc := &snap.Projects[i].Services[j]
+			switch p.Project {
+			case "plop":
+				svc.PublicURL, svc.HostAliases, svc.Analytics = "https://plop.mobasity.com", []string{"www.plop.mobasity.com"}, "audience"
+			case "cove":
+				svc.Analytics = "operational-only"
+			case "lys":
+				svc.Analytics = "" // an invalid label
+			default:
+				svc.Analytics = "audience"
+			}
+		}
+	}
 	snap.Checks[0].LastAt = &at
 	snap.Checks[0].LastOutcome, snap.Checks[0].LastStatus = "ok", 200
 	snap.Host.CorePercents = []float64{10.123, 20.456}

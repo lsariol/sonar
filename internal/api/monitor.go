@@ -34,12 +34,15 @@ type monitorProject struct {
 }
 
 type monitorService struct {
-	Service    string             `json:"service"`
-	State      string             `json:"state"`
-	Counted    bool               `json:"counted"` // false for one-off jobs
-	Update     *monitorUpdate     `json:"update"`  // a deploy in progress
-	Usage      monitorUsage       `json:"usage"`
-	Containers []monitorContainer `json:"containers"`
+	Service     string             `json:"service"`
+	State       string             `json:"state"`
+	Counted     bool               `json:"counted"`      // false for one-off jobs
+	PublicURL   *string            `json:"public_url"`   // the public-url label; nil when unset or refused
+	HostAliases []string           `json:"host_aliases"` // more hostnames it answers on, from the host-aliases label
+	Analytics   *string            `json:"analytics"`    // audience (the default) or operational-only; nil when the label is invalid
+	Update      *monitorUpdate     `json:"update"`       // a deploy in progress
+	Usage       monitorUsage       `json:"usage"`
+	Containers  []monitorContainer `json:"containers"`
 }
 
 type monitorUpdate struct {
@@ -130,7 +133,8 @@ func buildMonitorProjects(now time.Time, snap *snapshot.Snapshot, runs map[strin
 		}
 		for _, s := range p.Services {
 			ms := monitorService{Service: s.Service, State: publicState(s.State), Counted: s.Counted,
-				Usage: toUsage(s.Usage), Containers: []monitorContainer{}}
+				PublicURL: optString(s.PublicURL), HostAliases: append([]string{}, s.HostAliases...),
+				Analytics: optString(s.Analytics), Usage: toUsage(s.Usage), Containers: []monitorContainer{}}
 			if !answer.Fresh {
 				ms.State = publicState(state.Unknown)
 			}

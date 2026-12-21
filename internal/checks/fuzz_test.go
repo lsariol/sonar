@@ -27,6 +27,25 @@ func FuzzValidate(f *testing.F) {
 	})
 }
 
+// FuzzHostname: no label crashes Hostname, and what it accepts is a lowercase public-looking hostname.
+func FuzzHostname(f *testing.F) {
+	for _, s := range []string{"www.plop.mobasity.com", "10.0.0.1", "cove", "*.x.y", "x.y:443", "X.Y.", "a..b", "\u00e9.fr"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		host, err := Hostname(raw)
+		if err != nil {
+			return
+		}
+		if host != strings.ToLower(host) || !strings.Contains(host, ".") || strings.ContainsAny(host, ":/*_ ") || len(host) > 253 {
+			t.Fatalf("accepted %q as %q", raw, host)
+		}
+		if _, err := netip.ParseAddr(host); err == nil {
+			t.Fatalf("accepted an IP address: %q", raw)
+		}
+	})
+}
+
 // FuzzPublic: an address and its IPv4-mapped form always get the same answer.
 func FuzzPublic(f *testing.F) {
 	f.Add([]byte{10, 0, 0, 1})

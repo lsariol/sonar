@@ -50,6 +50,40 @@ func TestValidate(t *testing.T) {
 	}
 }
 
+// TestHostname: a host-aliases entry is a bare public hostname, normalized to lowercase.
+func TestHostname(t *testing.T) {
+	ok := map[string]string{
+		"www.plop.mobasity.com": "www.plop.mobasity.com",
+		" Plop.Mobasity.COM. ":  "plop.mobasity.com",
+		"xn--bcher-kva.example": "xn--bcher-kva.example",
+		"a-b.c1.mobasity.com":   "a-b.c1.mobasity.com",
+	}
+	for raw, want := range ok {
+		if got, err := Hostname(raw); err != nil || got != want {
+			t.Errorf("Hostname(%q) = %q, %v; want %q", raw, got, err, want)
+		}
+	}
+	refused := map[string]string{
+		"https://plop.mobasity.com":       "no scheme",
+		"plop.mobasity.com:443":           "no scheme, port",
+		"plop.mobasity.com/status":        "path",
+		"*.mobasity.com":                  "letters, digits",
+		"-plop.mobasity.com":              "letters, digits",
+		"plop..mobasity.com":              "letters, digits",
+		"plop_dev.mobasity.com":           "letters, digits",
+		"10.0.0.159":                      "not an IP",
+		"cove":                            "internal name",
+		"spark.local":                     "internal name",
+		"":                                "letters, digits",
+		strings.Repeat("a.", 127) + "com": "longer than 253",
+	}
+	for raw, want := range refused {
+		if _, err := Hostname(raw); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Hostname(%q) = %v, want an error with %q", raw, err, want)
+		}
+	}
+}
+
 func TestPublic(t *testing.T) {
 	public := []string{"104.21.32.1", "172.67.1.1", "8.8.8.8", "2606:4700::6810:1", "::ffff:104.21.32.1"}
 	for _, s := range public {
