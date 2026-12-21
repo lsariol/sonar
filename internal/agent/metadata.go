@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -37,8 +38,8 @@ func serviceMetadata(project, service string, cs []containers.Container) metadat
 		return cmp.Or(cmp.Compare(isRunning(x), isRunning(y)), x.CreatedAt.Compare(y.CreatedAt), cmp.Compare(x.ID, y.ID))
 	})
 	var md metadata
-	refuse := func(label, value, why string) {
-		md.problems = append(md.problems, fmt.Sprintf("%s: label %s=%q %s", whose(project, service), label, value, why))
+	refuse := func(label, why string) {
+		md.problems = append(md.problems, fmt.Sprintf("%s: label %s %s", whose(project, service), label, why))
 	}
 
 	ownHost := ""
@@ -51,18 +52,21 @@ func serviceMetadata(project, service string, cs []containers.Container) metadat
 	}
 
 	md.aliases = []string{}
-	for _, raw := range strings.FieldsFunc(c.HostAliases, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+	listed := 0
+	for raw := range strings.FieldsFuncSeq(c.HostAliases, func(r rune) bool { return r == ',' || unicode.IsSpace(r) }) {
+		if listed++; listed > maxAliases {
+			continue // counted only, so a huge label costs no more than its length
+		}
 		host, err := checks.Hostname(raw)
 		switch {
 		case err != nil:
-			refuse(containers.AliasesLabel, c.HostAliases, fmt.Sprintf("is refused: %q %s", raw, err))
+			refuse(containers.AliasesLabel, fmt.Sprintf("refuses %s: %s", quoted(raw), err))
 		case host != ownHost && !slices.Contains(md.aliases, host):
 			md.aliases = append(md.aliases, host)
 		}
 	}
-	if len(md.aliases) > maxAliases {
-		refuse(containers.AliasesLabel, c.HostAliases, fmt.Sprintf("lists more than %d hostnames: only the first %d are used", maxAliases, maxAliases))
-		md.aliases = md.aliases[:maxAliases]
+	if listed > maxAliases {
+		refuse(containers.AliasesLabel, fmt.Sprintf("lists %d hostnames: only the first %d are read", listed, maxAliases))
 	}
 	slices.Sort(md.aliases)
 
@@ -72,7 +76,7 @@ func serviceMetadata(project, service string, cs []containers.Container) metadat
 	case analyticsAudience, analyticsOperational:
 		md.analytics = v
 	default:
-		refuse(containers.AnalyticsLabel, c.Analytics, "must be audience or operational-only")
+		refuse(containers.AnalyticsLabel, fmt.Sprintf("is %s: it must be audience or operational-only", quoted(c.Analytics)))
 	}
 	return md
 }
@@ -83,4 +87,15 @@ func isRunning(c containers.Container) int {
 		return 1
 	}
 	return 0
+}
+
+// maxQuoted is how much of a refused label value attention shows.
+const maxQuoted = 80
+
+// quoted is a label value for attention, cut short so one label can't flood it.
+func quoted(s string) string {
+	if len(s) > maxQuoted {
+		s = strings.ToValidUTF8(s[:maxQuoted], "") + "…"
+	}
+	return strconv.Quote(s)
 }
